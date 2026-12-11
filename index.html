@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Star Cineplex Demo — Alert Bot Testbed</title>
+  <style>
+    :root { --bg:#0d0c14; --card:#171522; --bd:#2b2740; --tx:#f4f2ff; --mut:#9b95b8; --acc:#7c3aed; --ok:#22c55e; --wa:#f59e0b; }
+    * { box-sizing:border-box; }
+    body { margin:0; font:14px/1.5 system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--tx); }
+    header { padding:16px 22px; background:#13111d; border-bottom:1px solid var(--bd); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    header h1 { margin:0; font-size:18px; }
+    .pill { font-size:12px; padding:4px 10px; border-radius:999px; background:#231e38; color:#c4b5fd; border:1px solid #3c3264; }
+    main { max-width:980px; margin:20px auto; padding:0 16px 60px; display:grid; gap:20px; }
+    .card { background:var(--card); border:1px solid var(--bd); border-radius:14px; padding:16px; }
+    h2 { margin:0 0 10px; font-size:16px; display:flex; align-items:center; gap:8px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px; }
+    .movie { background:#1e1b2d; border:1px solid var(--bd); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:8px; }
+    .movie .title { font-weight:700; font-size:15px; }
+    .meta { color:var(--mut); font-size:12.5px; }
+    .badge { display:inline-block; padding:2px 8px; border-radius:6px; font-size:11.5px; font-weight:600; width:fit-content; }
+    .b-run { background:rgba(34,197,94,.16); color:#4ade80; }
+    .b-soon { background:rgba(245,158,11,.16); color:#fbbf24; }
+    .btn { border:0; border-radius:8px; padding:8px 12px; font:600 12.5px inherit; cursor:pointer; background:var(--acc); color:#fff; }
+    .btn.s { background:#29253d; color:var(--tx); }
+    .btn.ok { background:#15803d; }
+    .btn:disabled { opacity:.5; cursor:not-allowed; }
+    .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    form.add { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-top:10px; }
+    label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--mut); }
+    input, select { background:#100f18; color:var(--tx); border:1px solid var(--bd); border-radius:8px; padding:8px; font:inherit; }
+    pre { background:#0a0910; border:1px solid var(--bd); border-radius:10px; padding:10px; overflow:auto; max-height:220px; font-size:12px; }
+    .notice { padding:10px 12px; border-radius:10px; background:#1f1a33; border:1px solid #3c3264; font-size:12.5px; color:#ddd6fe; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🎬 Star Cineplex — Lite Demo</h1>
+    <span class="pill" id="mode-pill">Checking mode…</span>
+  </header>
+  <main>
+    <div class="notice" id="mode-note"></div>
+
+    <section class="card">
+      <h2>🟢 Now Showing (On Sale)</h2>
+      <div class="grid" id="running-list"></div>
+    </section>
+
+    <section class="card">
+      <h2>🟡 Coming Soon</h2>
+      <div class="grid" id="coming-list"></div>
+    </section>
+
+    <section class="card">
+      <h2>➕ Add Demo Movie to Coming Soon</h2>
+      <form class="add" id="add-form">
+        <label>Movie Title <input id="f-title" required placeholder="e.g. Spider-Man: Brand New Day"></label>
+        <label>Format
+          <select id="f-format"><option value="3D">3D</option><option value="2D">2D</option></select>
+        </label>
+        <label>Branch <select id="f-branch"></select></label>
+        <label>Show Date & Time <input id="f-time" type="datetime-local" required></label>
+        <div style="display:flex;align-items:end"><button class="btn" type="submit">Add to Coming Soon</button></div>
+      </form>
+    </section>
+
+    <section class="card" id="gh-export" style="display:none">
+      <h2>📦 GitHub Pages Static JSON Export</h2>
+      <p class="meta">GitHub Pages is static, so browser clicks cannot overwrite repo files directly. Copy or download the updated <code>shows</code> &amp; <code>movies</code> JSON below and commit them to <code>inventory/api/</code> on GitHub.</p>
+      <div class="row" style="margin-bottom:8px">
+        <button class="btn s" id="dl-shows">Download inventory/api/shows</button>
+        <button class="btn s" id="dl-movies">Download inventory/api/movies</button>
+      </div>
+      <pre id="json-preview"></pre>
+    </section>
+  </main>
+
+  <script>
+    const BASE = './inventory/api';
+    let venues = [], halls = [], movies = [], shows = [], isLocalServer = false;
+
+    function uuid() {
+      return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+        const r = Math.random() * 16 | 0;
+        return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+      });
+    }
+
+    async function loadAll() {
+      const [v, h, m, s] = await Promise.all([
+        fetch(BASE + '/venues', { cache: 'no-store' }).then(r => r.json()),
+        fetch(BASE + '/halls', { cache: 'no-store' }).then(r => r.json()),
+        fetch(BASE + '/movies', { cache: 'no-store' }).then(r => r.json()),
+        fetch(BASE + '/shows', { cache: 'no-store' }).then(r => r.json()),
+      ]);
+      venues = v; halls = h; movies = m; shows = s;
+      try {
+        const ping = await fetch('/api/admin/ping');
+        isLocalServer = ping.ok;
+      } catch { isLocalServer = false; }
+
+      document.getElementById('mode-pill').textContent = isLocalServer ? '⚡ Local Live Mode (Instant Save)' : '🌐 Static / GitHub Pages Mode';
+      document.getElementById('mode-note').innerHTML = isLocalServer
+        ? 'Running with <b>server.js</b>: adding or shifting a movie updates <code>inventory/api/shows</code> &amp; <code>movies</code> immediately so your extension detects it on the next poll!'
+        : 'Running as a <b>static site (GitHub Pages)</b>: your extension can poll <code>' + location.href.replace(/\/[^/]*$/, '') + '/inventory/api/shows</code>. Use the export box below if you edit movies in the browser.';
+
+      const sel = document.getElementById('f-branch');
+      sel.innerHTML = venues.map(x => `<option value="${x.id}">${x.name}</option>`).join('');
+      const dt = new Date(Date.now() + 2 * 86400000); dt.setHours(12, 0, 0, 0);
+      document.getElementById('f-time').value = dt.toISOString().slice(0, 16);
+      render();
+    }
+
+    async function persist(newShowId) {
+      if (isLocalServer) {
+        const r = await fetch('/api/admin/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ movies, shows, newShowId })
+        });
+        if (!r.ok) alert('Failed to save on local server');
+      } else {
+        document.getElementById('gh-export').style.display = 'block';
+        document.getElementById('json-preview').textContent = JSON.stringify({ movies, shows }, null, 2);
+      }
+      render();
+    }
+
+    function shiftMovie(movieId, toRunning) {
+      const mv = movies.find(m => m.id === movieId);
+      if (!mv) return;
+      mv.releaseState = toRunning ? 'RUNNING' : 'COMING_SOON';
+      shows.filter(s => s.movieId === movieId).forEach(s => {
+        s.status = toRunning ? 'Selling' : 'Coming Soon';
+        s.availableSeats = toRunning ? 180 : 0;
+      });
+      persist();
+    }
+
+    function render() {
+      const runEl = document.getElementById('running-list');
+      const soonEl = document.getElementById('coming-list');
+      runEl.innerHTML = ''; soonEl.innerHTML = '';
+
+      movies.forEach(m => {
+        const mShows = shows.filter(s => s.movieId === m.id);
+        const isRunning = mShows.some(s => /sell|open/i.test(s.status));
+        const showLines = mShows.map(s => {
+          const br = (venues.find(v => v.id === s.branchId) || {}).name || s.branchId;
+          const hl = (halls.find(h => h.id === s.hallId) || {}).name || s.hallId;
+          return `${br} (${hl}) · ${new Date(s.startsAt).toLocaleString()} · ${s.status}`;
+        }).join('<br>');
+
+        const card = document.createElement('div');
+        card.className = 'movie';
+        card.innerHTML = `
+          <span class="badge ${isRunning ? 'b-run' : 'b-soon'}">${isRunning ? 'SELLING' : 'COMING SOON'}</span>
+          <div class="title">${m.title}</div>
+          <div class="meta">Keyword/Slug: <code>${m.slug}</code> · ${m.format}</div>
+          <div class="meta">${showLines || 'No shows listed'}</div>
+          <div class="row" style="margin-top:auto;padding-top:6px">
+            <button class="btn ${isRunning ? 's' : 'ok'}">${isRunning ? 'Move to Coming Soon' : '🚀 Shift to Running (On Sale)'}</button>
+          </div>`;
+        card.querySelector('button').onclick = () => shiftMovie(m.id, !isRunning);
+        (isRunning ? runEl : soonEl).appendChild(card);
+      });
+    }
+
+    document.getElementById('add-form').onsubmit = e => {
+      e.preventDefault();
+      const title = document.getElementById('f-title').value.trim();
+      const format = document.getElementById('f-format').value;
+      const branchId = document.getElementById('f-branch').value;
+      const rawTime = document.getElementById('f-time').value;
+      const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const movieId = 'm-' + Date.now();
+      const hall = halls.find(h => h.venueId === branchId) || halls[0];
+      const showId = uuid();
+
+      movies.push({ id: movieId, title, slug, format, releaseState: 'COMING_SOON' });
+      shows.push({
+        id: showId,
+        movieId,
+        branchId,
+        hallId: hall.id,
+        startsAt: rawTime + ':00+06:00',
+        format,
+        status: 'Coming Soon',
+        availableSeats: 0,
+        totalSeats: 240,
+        priceRange: { minPaisa: 50000, maxPaisa: 75000 },
+        pricing: [{ category: 'Premium', price: 60000 }, { category: 'Semi Recliner', price: 75000 }]
+      });
+      persist(showId);
+      document.getElementById('f-title').value = '';
+    };
+
+    function dl(name, data) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      a.download = name; a.click();
+    }
+    document.getElementById('dl-shows').onclick = () => dl('shows', shows);
+    document.getElementById('dl-movies').onclick = () => dl('movies', movies);
+
+    loadAll();
+  </script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+[
+  {
+    "id": "m-running-1",
+    "title": "Dune: Messiah (Demo Running)",
+    "slug": "dune-messiah",
+    "format": "3D",
+    "releaseState": "RUNNING"
+  },
+  {
+    "id": "m-coming-1",
+    "title": "Avengers: Doomsday",
+    "slug": "avengers-doomsday",
+    "format": "3D",
+    "releaseState": "COMING_SOON"
+  }
+]
