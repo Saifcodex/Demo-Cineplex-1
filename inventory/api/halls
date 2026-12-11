@@ -1,0 +1,32 @@
+[
+  {
+    "id": "h-uttara-1",
+    "venueId": "v-uttara",
+    "name": "Hall 1"
+  },
+  {
+    "id": "h-sks-2",
+    "venueId": "v-sks",
+    "name": "Hall 2"
+  },
+  {
+    "id": "h-dhanmondi-2",
+    "venueId": "v-dhanmondi",
+    "name": "Hall 2"
+  },
+  {
+    "id": "h-sony-1",
+    "venueId": "v-sony",
+    "name": "Hall 1"
+  },
+  {
+    "id": "h-bashundhara-6",
+    "venueId": "v-bashundhara",
+    "name": "Hall 6"
+  },
+  {
+    "id": "h-narayanganj-1",
+    "venueId": "v-narayanganj",
+    "name": "Hall 1"
+  }
+]
